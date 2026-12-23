@@ -9,8 +9,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
-:root{--or:#e5b530;--w:min(170px,11vw,14.5vh)}
-@media (orientation:portrait){:root{--w:min(17.4vw,13vh,170px)}#main .c+.c{margin-left:calc(var(--w)*-.42)!important}.panneau{min-width:0;padding:6px 8px}header .rang .dos+.dos{margin-left:calc(var(--w)*-.32)}}
+:root{--or:#e5b530;--w:min(185px,11.8vw,15.4vh)}
+@media (orientation:portrait){:root{--w:min(18.4vw,13.6vh,185px)}#main .c+.c{margin-left:calc(var(--w)*-.42)!important}.panneau{min-width:0;padding:6px 8px}header .rang .dos+.dos{margin-left:calc(var(--w)*-.32)}}
 html,body{height:100%;overflow:hidden;font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:#063d29;color:#fff}
 #jeu{position:fixed;inset:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
  display:grid;grid-template-rows:auto 1fr auto;grid-template-columns:minmax(0,1fr);background:radial-gradient(ellipse at 50% 42%,#12804f,#063d29 75%)}
@@ -30,7 +30,7 @@ header{display:flex;justify-content:space-between;gap:8px;padding:8px}
 .cote .pile .dos+.dos{margin-top:calc(var(--w)*-.29)}
 #tapis{position:absolute;left:50%;top:50%;width:0;height:0}
 .pli{position:absolute;width:var(--w);transform:translate(-50%,-50%);}
-.pli.neuf{animation:pose .25s ease-out}
+.pli.neuf{animation:pose .15s ease-out}
 @keyframes pose{from{opacity:0;scale:1.3}}
 .pli.gagne{filter:drop-shadow(0 0 10px var(--or))}
 .p0{left:0;top:calc(var(--w)*.45)}.p1{left:calc(var(--w)*.98);top:0}.p2{left:0;top:calc(var(--w)*-.45)}.p3{left:calc(var(--w)*-.98);top:0}
@@ -93,6 +93,9 @@ tr:last-child td{border-top:1px solid #c99a2e88;font-size:28px;font-weight:700;c
 #main .ok:hover{transform:translateY(calc(var(--w)*-.34))}
 input{font:700 20px system-ui,sans-serif;width:110px;text-align:center;border-radius:12px;border:2px solid var(--or);padding:8px;user-select:text;-webkit-user-select:text}
 .boite{max-height:100%;overflow:auto}
+.noms{display:grid;grid-template-columns:1fr 1fr;gap:8px}.noms input{width:100%;min-width:0;font-size:17px}
+.premier{background:var(--or);color:#111;border-radius:12px;padding:1px 8px;font-size:.8em;font-weight:800}
+@media (orientation:portrait){.cote .premier{font-size:11px;padding:1px 5px}}
 </style>
 </head>
 <body>
@@ -122,7 +125,11 @@ const FN=[0,1,2,6,3,4,5,7],FA=[0,1,6,4,7,2,3,5],PN=[0,0,0,10,2,3,4,11],PA=[0,0,1
 const $=id=>document.getElementById(id);
 const coul=c=>c>>3, rang=c=>c%8, rouge=s=>s==1||s==3;
 let S={}, objectif=1000, minuteur, opt={ann:true,sata:false};
-let MOI=0, DUO=null, contre=false;   // DUO : {role:'hote'|'invite', peer, conn, code}
+let MOI=0, DUO=null, contre=false;
+let noms=['','','',''], reglage=['','','',''];   // reglage : noms saisis dans le menu (0 = le mien)
+const propre=t=>String(t||'').replace(/[<>&"']/g,'').trim().slice(0,10);
+try{const v=JSON.parse(localStorage.getItem('belote-noms'));if(Array.isArray(v)) reglage=[0,1,2,3].map(i=>propre(v[i]));}catch(e){}
+const nomDe=p=>noms[p]||NOM[pos(p)];   // DUO : {role:'hote'|'invite', peer, conn, code}
 const pos=p=>(p-MOI+4)%4, siege=i=>(MOI+i)%4;
 const humain=p=>p==0||(!!DUO&&!!DUO.conn&&p==DUO.siege);
 const invite=()=>!!DUO&&DUO.role=='invite';
@@ -171,7 +178,7 @@ function legales(p){
   }
   if(suite.length) return dem==S.atout&&sup.length?sup:suite;
   if(maitre()%2==p%2||!atouts.length) return m;
-  return sup.length?sup:atouts;
+  return sup.length?sup:m;
 }
 function trier(p){
   const a=S.atout<4?S.atout??0:0;
@@ -181,6 +188,7 @@ function trier(p){
 
 /* ---------- Déroulement ---------- */
 function partie(){
+  noms=[...reglage]; if(DUO&&DUO.nom) noms[DUO.siege]=DUO.nom;
   S={score:[0,0],reserve:0,donneur:Math.random()*4|0};
   $('voile').hidden=true; donne();
 }
@@ -227,7 +235,7 @@ function prendre(p,s){
 function passer(p){
   S.bulles[p]=S.etat=='ench2'?'Deux':'Passe'; S.passes++; S.tour=(S.tour+1)%4;
   if(S.passes==4){S.etat='ench2';}
-  else if(S.passes==8){S.etat='nulle'; clearTimeout(minuteur); afficher(); minuteur=setTimeout(donne,2500); return;}
+  else if(S.passes==8){S.etat='nulle'; clearTimeout(minuteur); afficher(); minuteur=setTimeout(donne,1800); return;}
   suite();
 }
 function jouer(p,c){
@@ -335,14 +343,14 @@ function iaChoisir(p){
 /* ---------- Affichage ---------- */
 function suite(){
   clearTimeout(minuteur); afficher();
-  if(S.etat=='pli') minuteur=setTimeout(ramasser,2500);
+  if(S.etat=='pli') minuteur=setTimeout(ramasser,1100);
   else if(S.etat=='manche'||S.etat=='nulle') return;
-  else if(!humain(S.tour)||(S.etat=='jeu'&&S.mains[S.tour].length==1)) minuteur=setTimeout(()=>S.etat=='jeu'?jouer(S.tour,humain(S.tour)?S.mains[S.tour][0]:iaChoisir(S.tour)):iaEnchere(S.tour),S.etat=='jeu'?1300:2000);
+  else if(!humain(S.tour)||(S.etat=='jeu'&&S.mains[S.tour].length==1)) minuteur=setTimeout(()=>S.etat=='jeu'?jouer(S.tour,humain(S.tour)?S.mains[S.tour][0]:iaChoisir(S.tour)):iaEnchere(S.tour),S.etat=='jeu'?600:1400);
 }
 function afficher(){
   envoyer();
   const ench=S.etat.startsWith('ench');
-  const nom=p=>`<span class="nom ${S.tour==p&&(ench||S.etat=='jeu')?'actif':''}"><i>${AVATAR[p]}</i>${NOM[pos(p)]}${S.donneur==p?'<b class="jeton">D</b>':''}${S.preneur===p?`<b class="prend">PREND <span style="color:${rouge(S.atout)?'#df0000':'#000'}">${SYM[S.atout]}</span></b>`:''}</span>`;
+  const nom=p=>`<span class="nom ${S.tour==p&&(ench||S.etat=='jeu')?'actif':''}"><i>${AVATAR[p]}</i>${nomDe(p)}${S.donneur==p?'<b class="jeton">D</b>':''}${p==(ench?(S.donneur+1)%4:S.premier)&&(ench||S.etat=='jeu'||S.etat=='pli')?'<b class="premier">1er</b>':''}${S.preneur===p?`<b class="prend">PREND <span style="color:${rouge(S.atout)?'#df0000':'#000'}">${SYM[S.atout]}</span></b>`:''}</span>`;
   const dos=n=>'<div class="dos"></div>'.repeat(n);
   $('nord').innerHTML=`<div class="rang">${dos(S.mains[siege(2)].length)}</div>${nom(siege(2))}`;
   $('ouest').innerHTML=`<div class="pile">${dos(S.mains[siege(3)].length)}</div>${nom(siege(3))}`;
@@ -350,14 +358,14 @@ function afficher(){
   $('moi').innerHTML=nom(MOI);
   $('score').textContent=`${S.score[MOI%2]} · ${S.score[1-MOI%2]}`;
   $('info').innerHTML=S.atout==null?`Enchères<br><b>${objectif}</b>`
-    :`Atout : ${COUL[S.atout]} <br><b title="${COUL[S.atout]}" style="color:${rouge(S.atout)?'#ff5a64':'#fff'}">${SYM[S.atout]}</b><br>${NOM[pos(S.preneur)]} · ${S.pts[MOI%2]}-${S.pts[1-MOI%2]}${S.dernier?'<br><button class="outil" id="voir">Dernier pli</button>':''}`;
+    :`Atout : ${COUL[S.atout]} <br><b title="${COUL[S.atout]}" style="color:${rouge(S.atout)?'#ff5a64':'#fff'}">${SYM[S.atout]}</b><br>${nomDe(S.preneur)} · ${S.pts[MOI%2]}-${S.pts[1-MOI%2]}${S.dernier?'<br><button class="outil" id="voir">Dernier pli</button>':''}`;
   if($('voir')) $('voir').onclick=dernierPli;
   const g=S.etat=='pli'?maitre():-1;
   let t='';
   for(let i=0;i<4;i++){const p=(S.premier+i)%4; if(S.pli[p]!=null) t+=`<div class="pli p${pos(p)} ${p==g?'gagne':''} ${S.pli[p]===S.anim?'neuf':''}">${carte(S.pli[p])}</div>`;}
   if(ench) t=`<div class="pli p2" style="top:calc(var(--w)*-.75)">${carte(S.retourne)}</div>`;
   $('tapis').innerHTML=t; S.anim=null;
-  $('bulles').innerHTML=S.bulles.map((b,p)=>b&&!(ench&&p==MOI&&S.tour==MOI)?`<div class="bulle b${pos(p)}">${b}</div>`:'').join('')+(S.etat=='jeu'&&S.tour==MOI&&!S.bulles[MOI]?'<div class="bulle tour">À vous de jouer !</div>':'');
+  $('bulles').innerHTML=S.bulles.map((b,p)=>b&&!(ench&&p==MOI&&S.tour==MOI)?`<div class="bulle b${pos(p)}">${b}</div>`:'').join('')+(S.etat=='jeu'&&!S.nbPli&&!S.nbPlis&&S.tour!=MOI?`<div class="bulle tour">${nomDe(S.tour)} joue en premier</div>`:'')+(S.etat=='jeu'&&S.tour==MOI&&!S.bulles[MOI]?`<div class="bulle tour">${S.nbPli?'À vous de jouer !':'Vous jouez en premier !'}</div>`:'');
   const monTour=S.etat=='jeu'&&S.tour==MOI, ok=monTour?legales(MOI):[];
   $('main').innerHTML=S.mains[MOI].map(c=>carte(c,monTour?(ok.includes(c)?'ok':'non'):'')).join('');
   if(monTour) $('main').querySelectorAll('.ok').forEach(el=>el.onclick=()=>agir({t:'jouer',c:+el.dataset.c}));
@@ -374,7 +382,7 @@ function afficher(){
 function dernierPli(){
   clearTimeout(minuteur);
   const D=S.dernier;
-  $('voile').innerHTML=`<div class="boite"><h1>Dernier pli</h1><div class="ligne">${[0,1,2,3].map(i=>{const q=(D.premier+i)%4;return `<div>${carte(D.pli[q])}${q==D.g?'★ ':''}${NOM[pos(q)]}</div>`;}).join('')}</div>
+  $('voile').innerHTML=`<div class="boite"><h1>Dernier pli</h1><div class="ligne">${[0,1,2,3].map(i=>{const q=(D.premier+i)%4;return `<div>${carte(D.pli[q])}${q==D.g?'★ ':''}${nomDe(q)}</div>`;}).join('')}</div>
    <button class="plein" id="fermer">Fermer</button></div>`;
   $('voile').hidden=false; $('voile').dataset.type='pli';
   $('fermer').onclick=()=>{$('voile').hidden=true; if(!invite()) suite(); else afficher();};
@@ -384,11 +392,11 @@ function envoyer(){
   if(!DUO||DUO.role!='hote'||!DUO.conn||!S.mains) return;
   const {paquet,jouees,...v}=S;
   v.mains=S.mains.map((m,i)=>i==DUO.siege?m:m.map(()=>0));
-  DUO.conn.send({t:'etat',S:v,objectif,opt,moi:DUO.siege});
+  DUO.conn.send({t:'etat',S:v,objectif,opt,noms,moi:DUO.siege});
 }
 function recevoir(d){
   if(d.t!='etat') return;
-  MOI=d.moi; S=d.S; objectif=d.objectif; opt=d.opt;
+  noms=d.noms.map(propre); MOI=d.moi; S=d.S; objectif=d.objectif; opt=d.opt;
   if(S.etat=='manche'){afficher(); bilan(); return;}
   if($('voile').dataset.type!='pli') $('voile').hidden=true;
   afficher();
@@ -420,7 +428,7 @@ function creer(){
     peer.on('connection',c=>{
       if(!DUO||DUO.conn){c.on('open',()=>c.close()); return;}
       c.on('open',()=>{DUO.conn=c; partie();});
-      c.on('data',a=>appliquer(DUO.siege,a));
+      c.on('data',a=>{ if(!DUO) return; if(a.t=='nom'){DUO.nom=propre(a.nom); if(DUO.nom){noms[DUO.siege]=DUO.nom; if(S.mains) afficher();}} else appliquer(DUO.siege,a); });
       c.on('close',()=>{ if(!DUO||DUO.conn!==c) return; quitter();
         alert("Partenaire déconnecté : l'ordinateur le remplace."); if(S.etat!='manche') suite(); });
     });
@@ -433,7 +441,7 @@ function rejoindre(code){
     peer.on('error',()=>{quitter(); ecran('<p>Partie introuvable.</p>');});
     peer.on('open',()=>{
       const c=peer.connect(PREFIXE+code,{reliable:true});
-      c.on('open',()=>{DUO.conn=c;});
+      c.on('open',()=>{DUO.conn=c; c.send({t:'nom',nom:reglage[0]});});
       c.on('data',recevoir);
       c.on('close',()=>{ if(!DUO) return; quitter(); ecran('<p>Partie terminée.</p>'); });
     });
@@ -444,6 +452,7 @@ function menu(){
   clearTimeout(minuteur);
   $('voile').innerHTML=`<div class="boite"><h1>♠ ♥ BELOTE ♣ ♦</h1><div class="boutons"><button data-o="501">501</button><button data-o="1000">1000</button></div>
    <div class="boutons"><button data-t="ann">Annonces</button><button data-t="sata">Sans / Tout atout</button></div>
+   <div class="noms">${['Votre nom','Est','Nord','Ouest'].map((t,i)=>`<input data-n="${i}" maxlength="10" placeholder="${t}" value="${reglage[i]}">`).join('')}</div>
    <button class="plein" id="jouer">Jouer seul</button>
    <h2>Jouer à deux</h2>
    <div class="boutons"><button data-c="0">Ensemble</button><button data-c="1">L'un contre l'autre</button></div>
@@ -454,6 +463,7 @@ function menu(){
   $('voile').querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{objectif=+b.dataset.o;marque();});
   const camp=()=>$('voile').querySelectorAll('[data-c]').forEach(b=>b.className=+b.dataset.c==+contre?'plein':'');
   $('voile').querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{contre=b.dataset.c=='1';camp();});
+  $('voile').querySelectorAll('[data-n]').forEach(e=>e.oninput=()=>{reglage[+e.dataset.n]=propre(e.value); try{localStorage.setItem('belote-noms',JSON.stringify(reglage));}catch(x){}});
   camp(); marque(); $('jouer').onclick=partie; $('creer').onclick=creer;
   $('rejoindre').onclick=()=>{const c=$('saisie').value.trim(); if(/^\d{4}$/.test(c)) rejoindre(c);};
   $('voile').querySelectorAll('[data-t]').forEach(b=>{const m=()=>{b.className=opt[b.dataset.t]?'plein':'';}; m(); b.onclick=()=>{opt[b.dataset.t]=!opt[b.dataset.t];m();};});
