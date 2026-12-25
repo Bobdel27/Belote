@@ -96,6 +96,11 @@ input{font:700 20px system-ui,sans-serif;width:110px;text-align:center;border-ra
 .noms{display:grid;grid-template-columns:1fr 1fr;gap:8px}.noms input{width:100%;min-width:0;font-size:17px}
 .premier{background:var(--or);color:#111;border-radius:12px;padding:1px 8px;font-size:.8em;font-weight:800}
 @media (orientation:portrait){.cote .premier{font-size:11px;padding:1px 5px}}
+/* animations */
+body.anim #choix,body.anim .tour{visibility:hidden}
+body.anim #main{pointer-events:none}
+.envol{position:fixed;width:var(--w);z-index:8;pointer-events:none}
+#annonce{position:fixed;left:50%;top:32%;translate:-50% 0;z-index:9;pointer-events:none;background:var(--or);color:#111;border:4px solid #fff;border-radius:40px;padding:12px 26px;font-weight:800;font-size:clamp(20px,4vmin,34px);white-space:nowrap;box-shadow:0 6px 24px #000a}
 </style>
 </head>
 <body>
@@ -190,7 +195,7 @@ function trier(p){
 function partie(){
   noms=[...reglage]; if(DUO&&DUO.nom) noms[DUO.siege]=DUO.nom;
   S={score:[0,0],reserve:0,donneur:Math.random()*4|0};
-  $('voile').hidden=true; donne();
+  $('voile').hidden=true; vu.etat=null; donne();
 }
 function donne(){
   const paquet=[...Array(32).keys()];
@@ -272,6 +277,8 @@ function finManche(){
   clearTimeout(minuteur); afficher(); bilan();
 }
 function bilan(){
+  const attente=finAnim-Date.now();
+  if(attente>0&&S.nbPlis==8){setTimeout(()=>{if(S.etat=='manche') bilan();},attente); return;}
   const {gain,fini}=S.bilan, a=MOI%2, b=1-a;
   const verdict=fini?(S.score[a]>S.score[b]?'🏆 Victoire !':'Défaite'):S.bilan.verdict;
   $('voile').innerHTML=`<div class="boite"><h1>${verdict}</h1><table><tr><th></th><th>NOUS</th><th>EUX</th></tr>
@@ -343,11 +350,76 @@ function iaChoisir(p){
 /* ---------- Affichage ---------- */
 function suite(){
   clearTimeout(minuteur); afficher();
-  if(S.etat=='pli') minuteur=setTimeout(ramasser,1100);
+  if(S.etat=='pli') minuteur=setTimeout(ramasser,1900);
   else if(S.etat=='manche'||S.etat=='nulle') return;
-  else if(!humain(S.tour)||(S.etat=='jeu'&&S.mains[S.tour].length==1)) minuteur=setTimeout(()=>S.etat=='jeu'?jouer(S.tour,humain(S.tour)?S.mains[S.tour][0]:iaChoisir(S.tour)):iaEnchere(S.tour),S.etat=='jeu'?600:1400);
+  else if(!humain(S.tour)||(S.etat=='jeu'&&S.mains[S.tour].length==1)) minuteur=setTimeout(()=>S.etat=='jeu'?jouer(S.tour,humain(S.tour)?S.mains[S.tour][0]:iaChoisir(S.tour)):iaEnchere(S.tour),(S.etat=='jeu'?600:1400)+Math.max(0,finAnim-Date.now()));
 }
+/* ---------- Animations ---------- */
+let vu={etat:null,plis:0,n:[0,0,0,0]}, finAnim=0, finDonne, finAnnonce;
+const DOUX='cubic-bezier(.25,.6,.3,1)';
 function afficher(){
+  const anciennes=new Map([...$('main').children].map(e=>[e.dataset.c,e.getBoundingClientRect().left]));
+  const table=[...$('tapis').querySelectorAll('.pli')].map(e=>({e,r:e.getBoundingClientRect()}));
+  const avant=vu;
+  dessiner();
+  vu={etat:S.etat,plis:S.nbPlis,n:S.mains.map(m=>m.length)};
+  if(vu.plis==avant.plis+1&&table.length==4) ramassage(table,S.dernier.g);
+  if(S.etat=='ench1'&&avant.etat!='ench1') distribution([0,0,0,0],new Map());
+  else if(S.etat=='jeu'&&String(avant.etat).startsWith('ench')) distribution(avant.n,anciennes);
+}
+function distribution(deja,anciennes){
+  const c=$('tapis').getBoundingClientRect();
+  const vol=(el,delai)=>{
+    const r=el.getBoundingClientRect();
+    el.animate([{translate:`${c.left-r.left-r.width/2}px ${c.top-r.top-r.height/2}px`,scale:.75,opacity:0},{opacity:1,offset:.2},{translate:'0px 0px',scale:1,opacity:1}],
+      {duration:550,delay:delai,easing:DOUX,fill:'backwards'});
+  };
+  let fin=0;
+  for(let p=0;p<4;p++){
+    const rang4=(p-S.donneur+3)%4;
+    let els;
+    if(p==MOI){
+      els=[...$('main').children].filter(e=>!anciennes.has(e.dataset.c));
+      for(const e of $('main').children) if(anciennes.has(e.dataset.c)){
+        const dx=anciennes.get(e.dataset.c)-e.getBoundingClientRect().left;
+        e.animate([{translate:`${dx}px 0px`},{translate:'0px 0px'}],{duration:500,easing:DOUX});
+      }
+    }else{
+      const zone=['nord','est','ouest'].find((z,i)=>siege([2,1,3][i])==p);
+      els=[...$(zone).querySelectorAll('.dos')].slice(deja[p]);
+    }
+    els.forEach((e,i)=>{const d=(i*4+rang4)*80; vol(e,d); fin=Math.max(fin,d+550);});
+  }
+  if(S.etat=='ench1') $('tapis').querySelector('.pli')?.animate([{opacity:0},{opacity:1}],{duration:350,delay:fin-200,fill:'backwards'});
+  finAnim=Date.now()+fin+1200;
+  document.body.classList.add('anim');
+  clearTimeout(finDonne); clearTimeout(finAnnonce); $('annonce')?.remove();
+  finDonne=setTimeout(()=>{
+    document.body.classList.remove('anim');
+    if(!['ench1','jeu'].includes(S.etat)||$('voile').dataset.type=='menu'&&!$('voile').hidden) return;
+    const p=S.etat=='jeu'?S.premier:(S.donneur+1)%4, a=document.createElement('div');
+    a.id='annonce'; a.textContent=p==MOI?'👉 À vous de commencer !':`👉 ${nomDe(p)} commence !`;
+    document.body.appendChild(a);
+    a.animate([{opacity:0,scale:.7},{opacity:1,scale:1}],{duration:300,easing:DOUX});
+    finAnnonce=setTimeout(()=>a.remove(),2000);
+  },fin);
+}
+function ramassage(table,g){
+  const zone=g==MOI?'main':['nord','est','ouest'].find((z,i)=>siege([2,1,3][i])==g);
+  const z=$(zone).getBoundingClientRect(), c=$('tapis').getBoundingClientRect();
+  for(const {e,r} of table){
+    const f=e.cloneNode(true); f.className='envol';
+    Object.assign(f.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px'});
+    document.body.appendChild(f);
+    const cx=r.left+r.width/2, cy=r.top+r.height/2;
+    f.animate([{translate:'0px 0px',scale:1,opacity:1},
+      {translate:`${c.left-cx}px ${c.top-cy}px`,scale:1,opacity:1,offset:.35},
+      {translate:`${z.left+z.width/2-cx}px ${z.top+z.height/2-cy}px`,scale:.4,opacity:0}],
+      {duration:1000,easing:'ease-in-out',fill:'forwards'}).onfinish=()=>f.remove();
+  }
+  finAnim=Date.now()+1000;
+}
+function dessiner(){
   envoyer();
   const ench=S.etat.startsWith('ench');
   const nom=p=>`<span class="nom ${S.tour==p&&(ench||S.etat=='jeu')?'actif':''}"><i>${AVATAR[p]}</i>${nomDe(p)}${S.donneur==p?'<b class="jeton">D</b>':''}${p==(ench?(S.donneur+1)%4:S.premier)&&(ench||S.etat=='jeu'||S.etat=='pli')?'<b class="premier">1er</b>':''}${S.preneur===p?`<b class="prend">PREND <span style="color:${rouge(S.atout)?'#df0000':'#000'}">${SYM[S.atout]}</span></b>`:''}</span>`;
